@@ -76,6 +76,11 @@ def main():
         d, dp = ic_class.class_ic_nodes(*COSMO)
         check(d.size == M.KH_NN.size, f'CLASS devuelve los {M.KH_NN.size} modos pedidos con k_output_values')
         check(not os.path.exists('delta_prime_cdm.txt'), "con write_delta_prime_file = 'no' no se crea delta_prime_cdm.txt")
+        r0 = int(open('/proc/self/statm').read().split()[1]) * 4096 / 2**20
+        for _ in range(20):
+            ic_class.class_ic_nodes(*COSMO)
+        dr = int(open('/proc/self/statm').read().split()[1]) * 4096 / 2**20 - r0
+        check(dr < 80, f'CLASS no pierde memoria entre evaluaciones (con la pérdida serían ~170 MB): {dr:.0f} MB en 20 evaluaciones')
         os.chdir(cwd)
 
     print('2-3) condiciones iniciales en a = 0.03')

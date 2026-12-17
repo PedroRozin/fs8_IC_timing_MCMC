@@ -6,7 +6,7 @@
 #   - Requiere numpy, scipy, Cython y setuptools ya instalados en ese entorno (pip install -r requirements.txt).
 #   - Uso:  PYTHON=/ruta/a/python ./install_class.sh      (por defecto, el python del PATH)
 set -euo pipefail
-MODIFIED_CLASS_COMMIT=82ed64e
+MODIFIED_CLASS_COMMIT=91ef668
 PYTHON=${PYTHON:-python}
 HERE="$(cd "$(dirname "$0")" && pwd)"
 DEST="$HERE/external/Modified_CLASS"
@@ -27,6 +27,12 @@ c.set({'output': 'mPk', 'k_output_values': ','.join(f'{0.01 * 1.06**i:.8g}' for 
        'write_delta_prime_file': 'no', 'gauge': 'newtonian'})
 c.compute()
 p = c.get_perturbations()['scalar']
-assert len(p) == 50 and 'delta_prime_cdm' in p[0], 'classy no es Modified_CLASS >= 82ed64e'
+assert len(p) == 50 and 'delta_prime_cdm' in p[0], 'classy no es Modified_CLASS >= 91ef668'
+def rss(): return int(open('/proc/self/statm').read().split()[1]) * 4096 / 2**20
+c.struct_cleanup()
+r0 = rss()
+for _ in range(10):
+    c.compute(); c.struct_cleanup()
+assert rss() - r0 < 30, f'classy pierde memoria ({rss() - r0:.0f} MB en 10 compute): Modified_CLASS < 91ef668'
 print('classy OK:', classy.__file__)
 PY

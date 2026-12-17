@@ -13,7 +13,7 @@ en MCMC_MG_pedro.initial_conditions. Devuelve exactamente lo mismo que la versi�
 
 La única diferencia con la red es de dónde salen los 50 valores en [0.01, 0.2] h/Mpc:
 
-  1. CLASS (Modified_CLASS, >= commit 82ed64e) con 'k_output_values' = los 50 k (en 1/Mpc) y
+  1. CLASS (Modified_CLASS, >= commit 91ef668) con 'k_output_values' = los 50 k (en 1/Mpc) y
      'write_delta_prime_file' = 'no' (no se escribe delta_prime_cdm.txt: costo de CLASS sin E/S a disco).
   2. get_perturbations() devuelve, en los pasos aceptados del integrador de CLASS, delta_cdm, delta_b y sus
      derivadas respecto del tiempo conforme (delta_prime_cdm, delta_prime_b; agregadas en Modified_CLASS).

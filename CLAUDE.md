@@ -57,10 +57,13 @@ algo no funciona, hay que diagnosticarlo y avisar antes de cambiar código.
 4. **Núcleos.** Con 40 walkers, `emcee` evalúa 20 a la vez (la mitad del ensamble por movimiento), así que más de 20
    procesos no ayudan. Conviene `--ncores` ≤ núcleos físicos. Con hyperthreading o núcleos de eficiencia, cada
    evaluación se vuelve más lenta en paralelo para los dos métodos por igual. Usar el mismo valor en las dos corridas.
-5. **CLASS sin escritura a disco.** `classy` tiene que ser Modified_CLASS ≥ `82ed64e` (lo instala `install_class.sh`), con
+5. **CLASS sin escritura a disco.** `classy` tiene que ser Modified_CLASS ≥ `91ef668` (lo instala `install_class.sh`), con
    `write_delta_prime_file = 'no'`. Ya está fijado en `ic_class.py`; no cambiarlo. Con `'yes'`, ~75% del costo de
    CLASS es escribir `delta_prime_cdm.txt` (un artefacto de depuración), y la comparación sería injusta contra CLASS.
    `smoke_test.py` verifica que el archivo no se cree. Si aparece un `delta_prime_cdm.txt`, algo está mal.
+   Además, antes de `91ef668` `struct_cleanup()` no liberaba las perturbaciones (~8 MB perdidos por evaluación con
+   50 modos): en horas de cadena eso infla el tiempo de CLASS o termina en falta de memoria. `install_class.sh` y
+   `smoke_test.py` lo verifican.
 6. **CLASS sin trabajo extra.** Los parámetros de CLASS son los mínimos con los que se generó la grilla de la red, sin
    `compute damping scale` y sin pedir $P(k)$ hasta $k$ altos. No agregar salidas ni precisión.
 7. **No tocar la configuración ni el código** entre una corrida y otra: priors, semilla, walkers, punto inicial,
