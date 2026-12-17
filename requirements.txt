@@ -1,0 +1,19 @@
+# Python 3.10 (probado con 3.10.12). Versiones del entorno donde se generaron la v12 y las referencias de tests/.
+# torch solo se usa para cargar los pesos de la red (después se evalúa en numpy). En máquinas sin GPU conviene la
+# rueda de CPU, que es mucho más liviana:
+#   pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+numpy==1.26.4
+scipy==1.14.1
+numba==0.61.2
+llvmlite==0.44.0
+emcee==3.1.6
+h5py==3.14.0
+tqdm==4.67.1
+pandas==2.2.3
+torch==2.8.0
+joblib==1.5.1
+scikit-learn==1.7.1
+matplotlib==3.10.3
+# para compilar classy (Modified_CLASS): ver install_class.sh
+Cython==3.1.1
+setuptools==80.8.0

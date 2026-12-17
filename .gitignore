@@ -1,0 +1,10 @@
+# salidas de las corridas (se generan con run_all.sh / run_comparison.py)
+outputs/comparison/
+outputs/*.log
+# CLASS clonado y compilado por install_class.sh
+external/
+# CLASS con write_delta_prime_file = yes (no debería aparecer en esta comparación)
+delta_prime_cdm.txt
+__pycache__/
+*.pyc
+.ipynb_checkpoints/

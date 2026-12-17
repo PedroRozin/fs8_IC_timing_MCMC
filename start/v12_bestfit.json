@@ -1,0 +1,86 @@
+{
+  "source": "paper_tesis2025/outputs/mcmc_full/v12 (log.txt: \"Punto inicial (Nelder-Mead)\", valores redondeados a 5 decimales)",
+  "v12_command": "scripts/MCMC_full.py --b-prior uniform-logsampling",
+  "v12_created": "2026-12-17T12:02:59",
+  "v12_git_commit": "0e1a0f3ba8c6daa91bc36b8f0a6b150b89c8eb49 (con cambios sin commitear)",
+  "runs": {
+    "lcdm": {
+      "params": [
+        "Om",
+        "h",
+        "lnAs",
+        "M",
+        "omega_b"
+      ],
+      "x": [
+        0.2974,
+        0.67642,
+        3.04159,
+        -19.43685,
+        0.02222
+      ],
+      "chi2": 1456.239,
+      "nelder_mead_seconds_nn_v12": 3.3
+    },
+    "hs_k0.06": {
+      "params": [
+        "Om",
+        "h",
+        "log10b",
+        "lnAs",
+        "M",
+        "omega_b"
+      ],
+      "x": [
+        0.29296,
+        0.67468,
+        -4.5681,
+        3.04054,
+        -19.44393,
+        0.02221
+      ],
+      "chi2": 1479.718,
+      "nelder_mead_seconds_nn_v12": 1416.7
+    },
+    "hs_k0.12": {
+      "params": [
+        "Om",
+        "h",
+        "log10b",
+        "lnAs",
+        "M",
+        "omega_b"
+      ],
+      "x": [
+        0.2934,
+        0.67484,
+        -4.89785,
+        3.04063,
+        -19.44325,
+        0.02222
+      ],
+      "chi2": 1480.947,
+      "nelder_mead_seconds_nn_v12": 1292.0
+    },
+    "hs_k0.2": {
+      "params": [
+        "Om",
+        "h",
+        "log10b",
+        "lnAs",
+        "M",
+        "omega_b"
+      ],
+      "x": [
+        0.29346,
+        0.67487,
+        -5.19179,
+        3.04066,
+        -19.44315,
+        0.02222
+      ],
+      "chi2": 1482.236,
+      "nelder_mead_seconds_nn_v12": 12.8
+    }
+  }
+}
