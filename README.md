@@ -15,7 +15,7 @@ priors, los walkers iniciales, la semilla y el criterio de convergencia. La conf
 
 ```bash
 pip install -r requirements.txt          # Python 3.10
-./install_class.sh                       # compila classy (Modified_CLASS, commit d99fa2c) en ese entorno
+./install_class.sh                       # compila classy (Modified_CLASS, commit 82ed64e) en ese entorno
 python tests/smoke_test.py               # ~1 min; tiene que terminar en "TODO OK"
 nohup ./run_all.sh > outputs/run_all.log 2>&1 &    # red + CLASS + tabla (horas)
 ```

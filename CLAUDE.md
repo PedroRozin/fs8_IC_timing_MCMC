@@ -57,7 +57,7 @@ algo no funciona, hay que diagnosticarlo y avisar antes de cambiar código.
 4. **Núcleos.** Con 40 walkers, `emcee` evalúa 20 a la vez (la mitad del ensamble por movimiento), así que más de 20
    procesos no ayudan. Conviene `--ncores` ≤ núcleos físicos. Con hyperthreading o núcleos de eficiencia, cada
    evaluación se vuelve más lenta en paralelo para los dos métodos por igual. Usar el mismo valor en las dos corridas.
-5. **CLASS sin escritura a disco.** `classy` tiene que ser Modified_CLASS ≥ `d99fa2c` (lo instala `install_class.sh`), con
+5. **CLASS sin escritura a disco.** `classy` tiene que ser Modified_CLASS ≥ `82ed64e` (lo instala `install_class.sh`), con
    `write_delta_prime_file = 'no'`. Ya está fijado en `ic_class.py`; no cambiarlo. Con `'yes'`, ~75% del costo de
    CLASS es escribir `delta_prime_cdm.txt` (un artefacto de depuración), y la comparación sería injusta contra CLASS.
    `smoke_test.py` verifica que el archivo no se cree. Si aparece un `delta_prime_cdm.txt`, algo está mal.
