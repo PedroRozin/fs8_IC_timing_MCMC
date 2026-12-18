@@ -12,9 +12,10 @@ Configuración (la de la v12; ver start/v12_bestfit.json):
   prior plana en b in [1e-7, 1] muestreando log10 b (jacobiano); prior gaussiana en ln(10^10 A_s); BBN en omega_b;
   40 walkers, semilla 42, convergencia N > 50 tau y tau estable al 1% (chequeo cada 200 pasos), máx. 20000 pasos.
 
-Lo único que cambia entre --ic nn y --ic class es MCMC_MG_pedro.initial_conditions (ver scripts/ic_class.py). Todo lo
-demás (fondo, solver de perturbaciones, cola de Eisenstein-Hu, likelihoods, criterio de convergencia, post-procesado)
-es el código de MCMC_full.py / MCMC_MG_pedro.py sin cambios.
+Lo único que cambia entre --ic nn y --ic class es MCMC_MG_pedro.initial_conditions (ver scripts/ic_class.py): las CI de
+los 100 modos k in [0.01, 1] h/Mpc salen de la red o de CLASS (sin cola de Eisenstein-Hu). Todo lo demás (fondo, solver
+de perturbaciones, likelihoods, criterio de convergencia, post-procesado) es el código de MCMC_full.py /
+MCMC_MG_pedro.py.
 
 Punto inicial (igual para los dos métodos): en lugar del Nelder-Mead de MCMC_full (que con CLASS costaría horas en
 serie), se usa el best fit que encontró la v12 (start/v12_bestfit.json). Con la misma semilla, los 40 walkers

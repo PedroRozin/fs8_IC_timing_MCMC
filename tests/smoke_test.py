@@ -3,10 +3,10 @@
 """
 smoke_test.py: verificaciones rápidas (~1 min) antes de lanzar la comparación.
 
-  1. classy es Modified_CLASS con el parámetro write_delta_prime_file y los límites ampliados (50 k_output_values),
+  1. classy es Modified_CLASS con el parámetro write_delta_prime_file y los límites ampliados (100 k_output_values),
      y con 'no' no se crea delta_prime_cdm.txt.
   2. Condiciones iniciales de CLASS (Hermite a a = 0.03) iguales a las de referencia (calculadas en la máquina original).
-  3. Red vs CLASS en a = 0.03: acuerdo ~1e-4 para k >= 0.06 h/Mpc.
+  3. Red vs CLASS en a = 0.03: acuerdo ~1e-3 o mejor para 0.01 <= k <= 1 h/Mpc.
   4. log-posterior completo (red y CLASS) en el punto inicial de cada cadena igual al de referencia: verifica datos,
      likelihoods, fondo HS, solver y priors.
   5. Tiempo de una evaluación del log-posterior (1 proceso) con cada método.
@@ -39,7 +39,7 @@ M = F.M
 REF = REPO / 'tests' / 'reference.json'
 START = json.loads((REPO / 'start' / 'v12_bestfit.json').read_text())
 COSMO = (0.31, 0.68)
-K_TEST = np.array([0.01, 0.0113, 0.03, 0.06, 0.12, 0.2])
+K_TEST = np.array([0.01, 0.0113, 0.03, 0.06, 0.12, 0.2, 0.5, 1.0])
 CFG = {'datasets': ['fs8', 'cc', 'sn', 'bao'], 'log_b': True, 'b_jacobian': True, 'b_range': [1e-7, 1.0],
        'as_prior': 'planck', 'om_gauss': None, 'h_gauss': None, 'wb_prior': 'bbn', 'err_scale': 1.0,
        'err_scale_datasets': ['fs8']}
@@ -80,7 +80,7 @@ def main():
         for _ in range(20):
             ic_class.class_ic_nodes(*COSMO)
         dr = int(open('/proc/self/statm').read().split()[1]) * 4096 / 2**20 - r0
-        check(dr < 80, f'CLASS no pierde memoria entre evaluaciones (con la pérdida serían ~170 MB): {dr:.0f} MB en 20 evaluaciones')
+        check(dr < 80, f'CLASS no pierde memoria entre evaluaciones (con la pérdida serían ~340 MB): {dr:.0f} MB en 20 evaluaciones')
         os.chdir(cwd)
 
     print('2-3) condiciones iniciales en a = 0.03')
@@ -95,12 +95,8 @@ def main():
     r1 = np.max(np.abs(dc / np.array(ref['class_delta']) - 1))
     r2 = np.max(np.abs(dpc / np.array(ref['class_ddelta_da']) - 1))
     check(max(r1, r2) < 1e-6, f'CLASS igual a la referencia (máx. diferencia relativa {max(r1, r2):.1e})')
-    hi = K_TEST >= 0.06
-    e = np.max(np.abs(np.r_[dn[hi] / dc[hi], dpn[hi] / dpc[hi]] - 1))
-    check(e < 1e-3, f'red vs CLASS para k >= 0.06 h/Mpc: máx. {e:.1e}')
-    lo = np.max(np.abs(dn[~hi] / dc[~hi] - 1))
-    print(f'     (informativo) red vs CLASS para k < 0.06 h/Mpc: máx. {lo:.1e}; '
-          'error conocido de la red entre nodos de entrenamiento, efecto en sigma_8 y f sigma_8 <~ 2e-4)')
+    e = np.max(np.abs(np.r_[dn / dc, dpn / dpc] - 1))
+    check(e < 3e-3, f'red vs CLASS para 0.01 <= k <= 1 h/Mpc: máx. {e:.1e} (máximo en la grilla de validación: 2.5e-3)')
 
     print('4) log-posterior en el punto inicial de cada cadena')
     for key, v in lp.items():

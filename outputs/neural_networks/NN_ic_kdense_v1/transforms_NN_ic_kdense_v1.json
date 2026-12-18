@@ -1,0 +1,21 @@
+{
+  "k_input": "ln",
+  "targets": "raw",
+  "inputs": [
+    "a",
+    "k h [h/Mpc]",
+    "h",
+    "Omega_m"
+  ],
+  "outputs": [
+    "delta_m",
+    "d delta_m / da"
+  ],
+  "k_range_train_h/Mpc": [
+    0.002,
+    1.5
+  ],
+  "horizon_cut": false,
+  "grid_train": "grid_ic_kdense_training_v1",
+  "grid_test": "grid_ic_kdense_validation_v1"
+}

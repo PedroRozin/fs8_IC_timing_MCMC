@@ -91,6 +91,60 @@ def load_trained_regression_nn(name, base_path='/home/pedrorozin/paper_tesis2025
     return model, scaler_X, scaler_y, config
 
 
+# Transformaciones de inputs/targets de la red (ver scripts/train_NN_kdense.py). Las redes viejas no tienen
+# transforms_<name>.json: k lineal y targets crudos (delta_m, delta_m').
+NN_TRANSFORMS_DEFAULT = {'k_input': 'linear', 'targets': 'raw'}
+
+
+def load_nn_transforms(name, base_path='/home/pedrorozin/paper_tesis2025/outputs/neural_networks'):
+    path = Path(base_path) / name / f'transforms_{name}.json'
+    if path.exists():
+        with open(path) as handle:
+            return {**NN_TRANSFORMS_DEFAULT, **json.load(handle)}
+    return dict(NN_TRANSFORMS_DEFAULT)
+
+
+def nn_input_features(a, kh, h, Om, k_input='linear'):
+    """Matriz de inputs (a, k o ln k [h/Mpc], h, Omega_m), antes del scaler."""
+    kh = np.asarray(kh, dtype=float)
+    shape = np.broadcast(a, kh, h, Om).shape
+    cols = [np.broadcast_to(a, shape), np.log(kh) if k_input == 'ln' else kh, h, Om]
+    return np.column_stack([np.broadcast_to(np.asarray(c, dtype=float), shape).ravel() for c in cols])
+
+
+def nn_target_values(delta_m, delta_prime_m, a, targets='raw'):
+    """Targets de la red antes del scaler. 'log_ratio': (ln(-delta_m), a delta_m'/delta_m)."""
+    if targets == 'raw':
+        return np.column_stack([delta_m, delta_prime_m])
+    if targets == 'log_ratio':
+        if np.any(np.asarray(delta_m) >= 0):
+            raise ValueError("targets 'log_ratio' requiere delta_m < 0 (convención de CLASS)")
+        return np.column_stack([np.log(-np.asarray(delta_m)), np.asarray(a) * np.asarray(delta_prime_m) / delta_m])
+    raise ValueError(f'targets desconocido: {targets}')
+
+
+def nn_output_to_delta(y, a, targets='raw'):
+    """Salida de la red (después de scaler_y.inverse_transform) -> (delta_m, d delta_m / da)."""
+    if targets == 'raw':
+        return y[:, 0], y[:, 1]
+    if targets == 'log_ratio':
+        delta = -np.exp(y[:, 0])
+        return delta, delta * y[:, 1] / np.asarray(a)
+    raise ValueError(f'targets desconocido: {targets}')
+
+
+def nn_predict(model, scaler_X, scaler_y, a, kh, h, Om, transforms=None):
+    """(delta_m, d delta_m / da) predichos por una red de load_trained_regression_nn, para cualquier transformación."""
+    t = {**NN_TRANSFORMS_DEFAULT, **(transforms or {})}
+    X = nn_input_features(a, kh, h, Om, t['k_input'])
+    device = next(model.parameters()).device
+    model.eval()
+    with torch.no_grad():
+        y = model(torch.tensor(scaler_X.transform(X), dtype=torch.float32, device=device)).double().cpu().numpy()
+    a_rows = np.broadcast_to(np.asarray(a, dtype=float), np.broadcast(a, kh, h, Om).shape).ravel()
+    return nn_output_to_delta(scaler_y.inverse_transform(y), a_rows, t['targets'])
+
+
 #%% Func. generales
 
 def compute_delta_m(delta_cdm, delta_b, omega_cdm, omega_b):

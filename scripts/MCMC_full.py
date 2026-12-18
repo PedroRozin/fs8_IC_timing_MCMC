@@ -799,7 +799,7 @@ def main():
                          for r in M.DATA_TABLE],
                 'other_data': {'cc': CC.N_CC, 'sn': {'N': SN.N_SN, 'selection': f'zHD > {SN.Z_MIN}, sin SH0ES'},
                                'bao': BAO.N_BAO},
-                'physics': {'nn_name': M.NN_NAME, 'A_s_ref': A_REF, 'n_s': M.N_S, 'Omega_r_h2': M.OMEGA_R_H2,
+                'physics': {'nn_name': M.NN_NAME, 'a_ini': M.A_INI, 'k_h/Mpc': [M.K_NN_MIN, M.K_NN_MAX, M.N_K_NN], 'A_s_ref': A_REF, 'n_s': M.N_S, 'Omega_r_h2': M.OMEGA_R_H2,
                             'rd_grid': str(BAO.RD_CACHE)}}
         (run_dir / 'config.json').write_text(json.dumps(info, indent=2))
         _LOG = run_dir / 'log.txt'

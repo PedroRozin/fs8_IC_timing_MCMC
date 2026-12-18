@@ -5,15 +5,13 @@ ic_class.py
 ===========
 
 Condiciones iniciales (delta_m, d delta_m / da) en a_ini = 0.03 obtenidas con CLASS, para reemplazar a la red neuronal
-en MCMC_MG_pedro.initial_conditions. Devuelve exactamente lo mismo que la versión con la red:
+en MCMC_MG_pedro.initial_conditions. Devuelve exactamente lo mismo que la versión con la red: los mismos 100 modos
+KH_NN = KH_ALL (geomspace(0.01, 1, 100) h/Mpc) en el mismo a_ini = 0.03. No hay cola de Eisenstein-Hu: con los dos
+métodos, todos los modos que se integran (hasta k = 1 h/Mpc) tienen sus condiciones iniciales del método elegido.
 
-  * los mismos 50 modos KH_NN (geomspace(0.01, 0.2, 50) h/Mpc) en el mismo a_ini = 0.03;
-  * la misma cola de Eisenstein-Hu para k en (0.2, 5] h/Mpc (forma k^2 T_EH(k), amplitud empalmada con el promedio
-    de delta / (k^2 T_EH) en K_MATCH = [0.06, 0.2] h/Mpc).
+Cómo salen los 100 valores:
 
-La única diferencia con la red es de dónde salen los 50 valores en [0.01, 0.2] h/Mpc:
-
-  1. CLASS (Modified_CLASS, >= commit 91ef668) con 'k_output_values' = los 50 k (en 1/Mpc) y
+  1. CLASS (Modified_CLASS, >= commit 91ef668) con 'k_output_values' = los 100 k (en 1/Mpc) y
      'write_delta_prime_file' = 'no' (no se escribe delta_prime_cdm.txt: costo de CLASS sin E/S a disco).
   2. get_perturbations() devuelve, en los pasos aceptados del integrador de CLASS, delta_cdm, delta_b y sus
      derivadas respecto del tiempo conforme (delta_prime_cdm, delta_prime_b; agregadas en Modified_CLASS).
@@ -90,14 +88,9 @@ def class_ic_nodes(Om, h, kh=None, a_ini=None):
 
 
 def initial_conditions_class(Om, h):
-    """Mismo contrato que MCMC_MG_pedro.initial_conditions: delta y delta' en KH_ALL (50 nodos + cola EH)."""
+    """Mismo contrato que MCMC_MG_pedro.initial_conditions: delta y delta' de CLASS en KH_ALL (los 100 modos)."""
     try:
-        d_nn, dp_nn = class_ic_nodes(Om, h)
+        return class_ic_nodes(Om, h, kh=M.KH_ALL)
     except Exception:                                          # CLASS falla -> la teoría devuelve None (log-post -inf)
         n = M.KH_ALL.size
         return np.full(n, np.nan), np.full(n, np.nan)
-    S_nn = (M.KH_NN * h)**2 * M.T_EH_nowiggle(M.KH_NN * h, Om, h)
-    S_tail = (M.KH_TAIL * h)**2 * M.T_EH_nowiggle(M.KH_TAIL * h, Om, h)
-    amp_d = np.mean(d_nn[M._MATCH] / S_nn[M._MATCH])
-    amp_dp = np.mean(dp_nn[M._MATCH] / S_nn[M._MATCH])
-    return np.concatenate([d_nn, amp_d * S_tail]), np.concatenate([dp_nn, amp_dp * S_tail])

@@ -17,9 +17,9 @@ Por defecto se hacen 4 corridas:
 Física (la misma que en source/delta_solver_mg_pedro.py):
   * Fondo HS: sistema (x, y, v, Omega, r, Omega_r) en z desde z_ini_HS = 20 hasta 0.
   * delta'' = -(H'/H + 3/a) delta' + 3 Om G_eff(k,a) delta / (2 H^2 a^5), LCDM para z > 20.
-  * Condiciones iniciales en a_ini = 0.03: red neuronal entrenada con CLASS (k en h/Mpc).
-  * sigma_8(z): integral del espectro lineal con A_s y n_s fijos. Para k > 0.2 h/Mpc
-    (fuera del dominio de la red) la forma de delta_ini(k) es k^2 T_EH(k) (Eisenstein & Hu 1998).
+  * Condiciones iniciales en a_ini = 0.03: red neuronal entrenada con CLASS (k en h/Mpc), para los
+    100 modos en [0.01, 1] h/Mpc (sin cola de Eisenstein-Hu).
+  * sigma_8(z): integral del espectro lineal con A_s y n_s fijos sobre esos 100 modos.
 
 Eficiencia: fondo y perturbaciones en numba (todas las k en una sola ODE), red evaluada en
 numpy, walkers en paralelo con multiprocessing.
@@ -78,17 +78,18 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'source'))
 
 from delta_solver_mg_pedro import DeltaSolver, DEFAULT_C, DEFAULT_Z_INI_HS  # noqa: E402
-from main_functions import load_trained_regression_nn  # noqa: E402
+from main_functions import load_trained_regression_nn, load_nn_transforms, nn_input_features, nn_output_to_delta  # noqa: E402
 
 # =============================================================================
 # 1. CONFIGURACIÓN
 # =============================================================================
 
-# Red neuronal para las condiciones iniciales. dense_v2: menor error y entrenada en
-# Omega_m in [0.084, 0.462], h in [0.62, 0.772], que cubre el prior pedido.
-NN_NAME = 'NN_z_approx_32_trained_dense_v2'
+# Red neuronal para las condiciones iniciales. NN_ic_kdense_v1: entrenada con k en [0.002, 1.5] h/Mpc (ln k como
+# input), Omega_m y h que cubren el prior y a in [0.028, 0.036]. Error relativo en una grilla independiente
+# (k > k_hor): mediana <~ 3e-4 y máximo <~ 2.5e-3 para 0.01 <= k <= 1 h/Mpc.
+NN_NAME = 'NN_ic_kdense_v1'
 NN_BASE = REPO / 'outputs' / 'neural_networks'
-A_INI = 0.03                      # a donde la red da (delta, delta'); entrenada en a in [0.0295, 0.035]
+A_INI = 0.03                      # a donde la red da (delta, delta'); entrenada en a in [0.028, 0.036]
 Z_INI_HS = float(DEFAULT_Z_INI_HS)  # z donde arranca el fondo HS (antes: LCDM)
 C_KMS = DEFAULT_C                 # velocidad de la luz [km/s]
 
@@ -103,13 +104,9 @@ OMEGA_R_H2 = 4.18e-5              # Omega_r h^2 (fotones + 3.046 neutrinos sin m
 OMEGA_B = 0.0486773497981088      # Omega_b fijo usado por CLASS en la grilla
 T_CMB = 2.7255
 
-# Grilla en k [h/Mpc].
-#  - [K_NN_MIN, K_NN_MAX]: condiciones iniciales de la red (dominio de entrenamiento: k_hor < k < 0.21).
-#  - (K_NN_MAX, K_TAIL_MAX]: cola necesaria para sigma_8. La forma de delta_ini(k) se toma de
-#    k^2 T_EH(k) (Eisenstein-Hu sin wiggles) y la amplitud se empalma con la red en K_MATCH.
-K_NN_MIN, K_NN_MAX, N_K_NN = 0.01, 0.2, 50
-K_TAIL_MAX, N_K_TAIL = 5.0, 50
-K_MATCH = (0.06, 0.2)
+# Grilla en k [h/Mpc]: todos los modos salen de la red (sin cola de Eisenstein-Hu) y se integran hasta K_NN_MAX.
+# Cortar sigma_8 en k = 1 h/Mpc en lugar de 5 h/Mpc lo baja ~0.1% (0.15% con Omega_m = 0.45), igual con la red y con CLASS.
+K_NN_MIN, K_NN_MAX, N_K_NN = 0.01, 1.0, 100
 
 # Integradores.
 BG_NZ = 20001                     # puntos de la grilla en z del fondo HS (dz = 1e-3)
@@ -461,13 +458,14 @@ def HDA_model(Om, h, bg):
 
 
 # =============================================================================
-# 5. CONDICIONES INICIALES (red neuronal + cola de Eisenstein-Hu)
+# 5. CONDICIONES INICIALES (red neuronal en todos los modos)
 # =============================================================================
 class _NumpyNN:
     """Copia en numpy (float64) de la red entrenada: se carga una vez, sin torch en el loop."""
 
     def __init__(self, name=NN_NAME, base=NN_BASE):
         model, self.scaler_X, self.scaler_y, _ = load_trained_regression_nn(name, base_path=str(base), map_location='cpu')
+        self.transforms = load_nn_transforms(name, base_path=str(base))   # redes viejas: k lineal, targets crudos
         self.torch_model = model
         self.ops = []
         for layer in model.network:
@@ -488,7 +486,7 @@ class _NumpyNN:
     def __call__(self, a, kh, h, Om):
         """Input de la red: (a, k [h/Mpc], h, Omega_m). Output: (delta_m, d delta_m / da)."""
         kh = np.atleast_1d(kh).astype(float)
-        X = np.column_stack([np.full_like(kh, a), kh, np.full_like(kh, h), np.full_like(kh, Om)])
+        X = nn_input_features(np.full_like(kh, a), kh, np.full_like(kh, h), np.full_like(kh, Om), self.transforms['k_input'])
         x = self.scaler_X.transform(X)
         for op in self.ops:
             if op[0] == 'lin':
@@ -507,7 +505,7 @@ class _NumpyNN:
                 from scipy.special import erf
                 x = 0.5 * x * (1.0 + erf(x / np.sqrt(2.0)))
         y = self.scaler_y.inverse_transform(x)
-        return y[:, 0], y[:, 1]
+        return nn_output_to_delta(y, np.full_like(kh, a), self.transforms['targets'])
 
 
 _NN = None
@@ -534,20 +532,13 @@ def T_EH_nowiggle(k_Mpc, Om, h, Ob=OMEGA_B):
 
 
 KH_NN = np.geomspace(K_NN_MIN, K_NN_MAX, N_K_NN)
-KH_TAIL = np.geomspace(K_NN_MAX, K_TAIL_MAX, N_K_TAIL + 1)[1:]
-KH_ALL = np.concatenate([KH_NN, KH_TAIL])
+KH_ALL = KH_NN                    # sin cola: todos los modos integrados salen de la red
 LNKH_ALL = np.log(KH_ALL)
-_MATCH = (KH_NN >= K_MATCH[0]) & (KH_NN <= K_MATCH[1])
 
 
 def initial_conditions(Om, h):
     """delta(k, a_ini) y delta'(k, a_ini) en KH_ALL [h/Mpc], normalización de CLASS (R = 1)."""
-    d_nn, dp_nn = get_nn()(A_INI, KH_NN, h, Om)
-    S_nn = (KH_NN * h)**2 * T_EH_nowiggle(KH_NN * h, Om, h)
-    S_tail = (KH_TAIL * h)**2 * T_EH_nowiggle(KH_TAIL * h, Om, h)
-    amp_d = np.mean(d_nn[_MATCH] / S_nn[_MATCH])
-    amp_dp = np.mean(dp_nn[_MATCH] / S_nn[_MATCH])
-    return np.concatenate([d_nn, amp_d * S_tail]), np.concatenate([dp_nn, amp_dp * S_tail])
+    return get_nn()(A_INI, KH_NN, h, Om)
 
 
 # =============================================================================
@@ -826,8 +817,8 @@ def write_config(run_dir, cfg, runs):
         'runs': runs,
         'physics': {'nn_name': NN_NAME, 'a_ini': A_INI, 'z_ini_HS': Z_INI_HS, 'A_s': A_S, 'n_s': N_S,
                     'k_pivot_1/Mpc': K_PIVOT, 'R8_Mpc/h': R8, 'Omega_r_h2': OMEGA_R_H2, 'Omega_b': OMEGA_B,
-                    'k_nn_h/Mpc': [K_NN_MIN, K_NN_MAX, N_K_NN], 'k_tail_h/Mpc': [K_NN_MAX, K_TAIL_MAX, N_K_TAIL],
-                    'k_match_h/Mpc': list(K_MATCH), 'rtol_bg': RTOL_BG, 'rtol_pert': RTOL_PERT},
+                    'k_nn_h/Mpc': [K_NN_MIN, K_NN_MAX, N_K_NN], 'k_tail': None,
+                    'rtol_bg': RTOL_BG, 'rtol_pert': RTOL_PERT},
         'priors': {'Om': PRIOR_OM, 'h': PRIOR_H, 'b': PRIOR_B,
                    'Om_gauss': cfg.get('om_gauss'), 'h_gauss': cfg.get('h_gauss'), 'b_prior': 'log10-uniform' if cfg['log_b'] else 'uniform',
                    'b_lcdm_background_below': B_BG_SWITCH,

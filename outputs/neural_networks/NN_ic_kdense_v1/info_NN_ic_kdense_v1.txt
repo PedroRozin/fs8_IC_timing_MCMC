@@ -1,0 +1,41 @@
+==================================================
+CONFIGURACIÓN DEL ENTRENAMIENTO
+==================================================
+Device: cuda (NVIDIA GeForce RTX 4050 Laptop GPU)
+PyTorch version: 2.8.0+cu128
+
+ARQUITECTURA:
+ImprovedRegressionNN(
+  (network): Sequential(
+    (0): Linear(in_features=4, out_features=192, bias=True)
+    (1): Tanh()
+    (2): Linear(in_features=192, out_features=192, bias=True)
+    (3): Tanh()
+    (4): Linear(in_features=192, out_features=192, bias=True)
+    (5): Tanh()
+    (6): Linear(in_features=192, out_features=128, bias=True)
+    (7): Tanh()
+    (8): Linear(in_features=128, out_features=64, bias=True)
+    (9): Tanh()
+    (10): Linear(in_features=64, out_features=2, bias=True)
+  )
+)
+{"activation": "tanh", "hidden_layers": [192, 192, 192, 128, 64], "dropout": 0.0, "use_layernorm": false}
+
+input k: ln | targets: raw | k en (0.002, 1.5) h/Mpc | corte en k_hor: False
+train: 2910400 | val (early stopping): 727600 | test: 348000
+batch 1024 | AdamW lr 0.001 wd 1e-05 | ReduceLROnPlateau factor 0.6 patience 15 | early stopping 80 | MSE
+épocas: 800 (mejor 783) | best val MSE: 1.8754e-08 | 118.7 min
+
+grilla de entrenamiento: /home/pedrorozin/paper_tesis2025/outputs/grids/grid_ic_kdense_training_v1/grilla_results_grid_ic_kdense_training_v1.csv
+grilla de test: /home/pedrorozin/paper_tesis2025/outputs/grids/grid_ic_kdense_validation_v1/grilla_results_grid_ic_kdense_validation_v1.csv
+
+error relativo en la grilla de test:
+   k_min    k_max     n  delta_m_median  delta_m_p95  delta_m_p99  delta_m_max  delta_prime_m_median  delta_prime_m_p95  delta_prime_m_p99  delta_prime_m_max
+2.00e-03 1.00e-02 84617        1.19e-03     6.23e-03     1.10e-02     2.93e-02              1.37e-03           8.71e-03           1.72e-02           5.60e-02
+1.00e-02 3.00e-02 57716        2.84e-04     9.49e-04     1.39e-03     2.51e-03              2.88e-04           9.76e-04           1.40e-03           2.60e-03
+3.00e-02 6.00e-02 36435        1.72e-04     5.64e-04     8.83e-04     2.27e-03              1.64e-04           5.64e-04           8.88e-04           2.70e-03
+6.00e-02 2.00e-01 63325        1.13e-04     4.04e-04     6.71e-04     1.98e-03              1.07e-04           3.98e-04           6.60e-04           1.71e-03
+2.00e-01 5.00e-01 48138        7.97e-05     4.28e-04     8.52e-04     2.52e-03              7.97e-05           4.28e-04           8.68e-04           2.30e-03
+5.00e-01 1.00e+00 36485        4.68e-05     2.38e-04     4.78e-04     1.31e-03              4.81e-05           2.39e-04           4.67e-04           1.36e-03
+1.00e+00 1.50e+00 21284        3.08e-05     1.31e-04     2.14e-04     5.02e-04              3.08e-05           1.38e-04           2.46e-04           6.21e-04
