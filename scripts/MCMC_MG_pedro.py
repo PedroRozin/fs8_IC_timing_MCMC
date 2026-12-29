@@ -17,7 +17,7 @@ Por defecto se hacen 4 corridas:
 Física (la misma que en source/delta_solver_mg_pedro.py):
   * Fondo HS: sistema (x, y, v, Omega, r, Omega_r) en z desde z_ini_HS = 20 hasta 0.
   * delta'' = -(H'/H + 3/a) delta' + 3 Om G_eff(k,a) delta / (2 H^2 a^5), LCDM para z > 20.
-  * Condiciones iniciales en a_ini = 0.03: red neuronal entrenada con CLASS (k en h/Mpc), para los
+  * Condiciones iniciales en a_ini = 0.02: red neuronal entrenada con CLASS (k en h/Mpc), para los
     100 modos en [0.01, 1] h/Mpc (sin cola de Eisenstein-Hu).
   * sigma_8(z): integral del espectro lineal con A_s y n_s fijos sobre esos 100 modos.
 
@@ -84,13 +84,21 @@ from main_functions import load_trained_regression_nn, load_nn_transforms, nn_in
 # 1. CONFIGURACIÓN
 # =============================================================================
 
-# Red neuronal para las condiciones iniciales. NN_ic_kdense_v1: entrenada con k en [0.002, 1.5] h/Mpc (ln k como
-# input), Omega_m y h que cubren el prior y a in [0.028, 0.036]. Error relativo en una grilla independiente
-# (k > k_hor): mediana <~ 3e-4 y máximo <~ 2.5e-3 para 0.01 <= k <= 1 h/Mpc.
-NN_NAME = 'NN_ic_kdense_v1'
+# Red neuronal para las condiciones iniciales (la del paper). NN_ic_kdense_ai002_v3: entrenada con k en
+# [5e-4, 1.5] h/Mpc (ln k como input), Omega_m in [0.084, 0.46], h in [0.62, 0.772] (cubren el prior) y
+# a in [0.018, 0.024]. Error relativo en su control set (15% de las cosmologías, k_hor < k <= 1 h/Mpc,
+# 0.019 <= a < 0.023): media ~2e-4, p99 ~1.4e-3, máximo ~4e-3.
+NN_NAME = 'NN_ic_kdense_ai002_v3'
 NN_BASE = REPO / 'outputs' / 'neural_networks'
-A_INI = 0.03                      # a donde la red da (delta, delta'); entrenada en a in [0.028, 0.036]
-Z_INI_HS = float(DEFAULT_Z_INI_HS)  # z donde arranca el fondo HS (antes: LCDM)
+A_INI = 0.02                      # a donde la red da (delta, delta'); entrenada en a in [0.018, 0.024]
+Z_INI_HS = float(DEFAULT_Z_INI_HS)  # z donde arranca la grilla del fondo HS (para b >= B_BG_EARLY se integra desde Z_MG_ON)
+# HS se prende en las perturbaciones desde el inicio de la integración (a = A_INI): G_eff(k, z) de HS actúa
+# desde ahí. Para Z_INI_HS < z <= Z_MG_ON las perturbaciones usan el límite b -> 0 del fondo (H y r de LCDM, como
+# background_hs para b < B_BG_SWITCH); el fondo HS numérico se usa en z <= Z_INI_HS. Contra el fondo HS integrado
+# desde Z_MG_ON en toda la grilla: |dif| < 1e-5 en sigma_8 y f sigma_8 (todo el prior), con la mitad del costo.
+# Antes (hasta 2026-12) G_eff recién se prendía en Z_INI_HS = 20: con b = 1, Omega_m = 0.1 eso subestimaba
+# sigma_8 en ~0.9% (A_INI = 0.03).
+Z_MG_ON = 1.0 / A_INI - 1.0
 C_KMS = DEFAULT_C                 # velocidad de la luz [km/s]
 
 # Espectro primordial: los mismos valores con los que CLASS generó la grilla de la red.
@@ -123,6 +131,11 @@ H_FIXED_DEFAULT = 0.68                # h fijo por defecto (--h-free para muestr
 # Por debajo de este b el fondo HS difiere de LCDM en < 1e-5 y el escalarón oscila tan rápido que integrarlo
 # es caro (costo ~ b^-1/2): se usa el fondo LCDM analítico con r(z) de LCDM (ver background_hs).
 B_BG_SWITCH = 1e-5
+# Arrancar el fondo HS con valores LCDM genera un transitorio en r (~4e-3 si se arranca en z = 20 con b = 1) que
+# sesga sigma_8 y f sigma_8 en ~1.5e-3 (b = 1, Omega_m = 0.1; el sesgo escala ~ b). Para b >= B_BG_EARLY el fondo
+# se integra desde Z_MG_ON (inicio de la integración de perturbaciones) y el transitorio decae antes de z = 20.
+# Para b < B_BG_EARLY el sesgo es < 2e-5 y se arranca en Z_INI_HS (más barato: el escalarón oscila rápido).
+B_BG_EARLY = 1e-2
 
 # A_s: se muestrea x = ln(10^10 A_s). Prior gaussiano de Planck 2018 (TT,TE,EE+lowE+lensing, Tabla 2):
 # 3.044 +- 0.014, recortado al intervalo PRIOR_LNAS. Con --as-prior flat es plano en PRIOR_LNAS.
@@ -310,7 +323,12 @@ def _pert_rhs(a, y, nk, k2, Om, Or, OL, lam, b, mg, zHS, z0g, dzg, Hg, dHg, rg, 
     z = 1.0 / a - 1.0
     zp = 1.0 + z
     use_hs = mg and z <= zHS
-    if use_hs:
+    if use_hs and z > z0g:
+        # antes de la grilla del fondo HS: límite b -> 0 (H y r de LCDM; ver background_hs)
+        H = np.sqrt(Or * zp**4 + Om * zp**3 + OL)
+        dHdz = 0.5 * (3 * Om * zp**2 + 4 * Or * zp**3) / H
+        r = (Om * zp**3 + 4.0 * OL) / OL
+    elif use_hs:
         u = (z0g - z) / dzg
         i0 = int(u)
         if i0 >= Hg.shape[0] - 1:
@@ -422,6 +440,8 @@ def background_hs(Om, h, b):
     Para b < B_BG_SWITCH se usa el límite b -> 0 del sistema: H(z) de LCDM y
     r(z) = (Om (1+z)^3 + 4 Om_L) / Om_L (la misma expresión que DeltaSolver.condiciones_iniciales).
     G_eff sigue siendo el de HS con ese r(z): la modificación del crecimiento se conserva.
+    Para b >= B_BG_EARLY el fondo arranca (con valores LCDM) en Z_MG_ON y se integra hasta Z_INI_HS antes de
+    la grilla, para que el transitorio inicial no llegue a z <= Z_INI_HS.
     """
     Or = OMEGA_R_H2 / h**2
     if b < B_BG_SWITCH:
@@ -431,8 +451,15 @@ def background_hs(Om, h, b):
         H = np.sqrt(Or * zp**4 + Om * zp**3 + OL)
         dHdz = 0.5 * (3 * Om * zp**2 + 4 * Or * zp**3) / H
         return {'H': H, 'dHdz': dHdz, 'r': (Om * zp**3 + 4 * OL) / OL}
-    ds = DeltaSolver(Om_m_0=Om, Om_r_0=Or, b=b, h=h, z_ini_HS=Z_INI_HS)
+    z_start = Z_MG_ON if (b >= B_BG_EARLY and Z_MG_ON > Z_INI_HS) else Z_INI_HS
+    ds = DeltaSolver(Om_m_0=Om, Om_r_0=Or, b=b, h=h, z_ini_HS=z_start)
     y0 = np.asarray(ds.condiciones_iniciales(), dtype=float)
+    if z_start > Z_INI_HS:
+        # tramo previo z_start -> Z_INI_HS: el transitorio de arrancar con valores LCDM decae antes de la grilla
+        Y0, _, ok = _integrate_hs_bg(y0, b, np.array([z_start, Z_INI_HS]), RTOL_BG, ATOL_BG)
+        if not ok:
+            return None
+        y0 = Y0[-1].copy()
     Y, F, ok = _integrate_hs_bg(y0, b, _ZG, RTOL_BG, ATOL_BG)
     if not ok:
         return None
@@ -587,7 +614,7 @@ def theory(Om, h, b, z_out, model='hs', fs8_def='k', k_fs8=0.12, A_s=A_S, return
     d0, dp0 = initial_conditions(Om, h)
     k2 = (KH_ALL * h)**2                                       # G_eff usa k en 1/Mpc
     Y, ok = _integrate_pert(np.concatenate([d0, dp0]), A_INI, a_req, k2, Om, Or, OL, lam, b, mg,
-                            Z_INI_HS, _ZG[0], _DZG, Hg, dHg, rg, RTOL_PERT, ATOL_PERT)
+                            Z_MG_ON, _ZG[0], _DZG, Hg, dHg, rg, RTOL_PERT, ATOL_PERT)
     if not ok or not np.all(np.isfinite(Y)):
         return None
     nk = KH_ALL.size
@@ -815,7 +842,7 @@ def write_config(run_dir, cfg, runs):
         'git_commit': _git_commit(),
         'settings': cfg,
         'runs': runs,
-        'physics': {'nn_name': NN_NAME, 'a_ini': A_INI, 'z_ini_HS': Z_INI_HS, 'A_s': A_S, 'n_s': N_S,
+        'physics': {'nn_name': NN_NAME, 'a_ini': A_INI, 'z_ini_HS': Z_INI_HS, 'z_mg_on': Z_MG_ON, 'A_s': A_S, 'n_s': N_S,
                     'k_pivot_1/Mpc': K_PIVOT, 'R8_Mpc/h': R8, 'Omega_r_h2': OMEGA_R_H2, 'Omega_b': OMEGA_B,
                     'k_nn_h/Mpc': [K_NN_MIN, K_NN_MAX, N_K_NN], 'k_tail': None,
                     'rtol_bg': RTOL_BG, 'rtol_pert': RTOL_PERT},
@@ -1413,10 +1440,10 @@ def run_tests():
     a_out = np.array([A_INI, 0.3, 0.6, 1.0])
     y0 = np.concatenate([np.full(3, -100.0), np.full(3, -100.0 / A_INI)])
     lam = 3 * (h * 100)**2 * (1 - Om - Or) / C_KMS**2
-    Y, _ = _integrate_pert(y0, A_INI, a_out, kk**2, Om, Or, 1 - Om - Or, lam, b, True, Z_INI_HS, _ZG[0], _DZG,
+    Y, _ = _integrate_pert(y0, A_INI, a_out, kk**2, Om, Or, 1 - Om - Or, lam, b, True, Z_MG_ON, _ZG[0], _DZG,
                            bg['H'], bg['dHdz'], bg['r'], RTOL_PERT, ATOL_PERT)
     for i, k in enumerate(kk):
-        ds = DeltaSolver(Om_m_0=Om, Om_r_0=Or, b=b, h=h, k=k, z_ini_HS=Z_INI_HS)
+        ds = DeltaSolver(Om_m_0=Om, Om_r_0=Or, b=b, h=h, k=k, z_ini_HS=Z_MG_ON)  # HS desde A_INI
         Hn, Hpn, rn = ds.H_HS()
         sol = solve_ivp(lambda a, y: ds.delta_mg(a, y, Hn, Hpn, rn), [A_INI, 1], [-100.0, -100.0 / A_INI],
                         t_eval=a_out, rtol=1e-10, atol=1e-12)

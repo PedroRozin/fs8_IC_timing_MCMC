@@ -3,7 +3,7 @@
 ## Objetivo
 
 Medir cuánto tarda un MCMC completo (hasta la convergencia) de Hu–Sawicki con datos reales cuando las condiciones
-iniciales (CI) de las perturbaciones de materia, $\delta_m$ y $d\delta_m/da$ en $a_{\rm ini}=0.03$, se obtienen:
+iniciales (CI) de las perturbaciones de materia, $\delta_m$ y $d\delta_m/da$ en $a_{\rm ini}=0.02$, se obtienen:
 
 - con la **red neuronal** (`--ic nn`), o
 - con **CLASS** en cada evaluación de la likelihood (`--ic class`).
@@ -28,20 +28,20 @@ algo no funciona, hay que diagnosticarlo y avisar antes de cambiar código.
 
 ### Teoría (igual en los dos métodos)
 
-- **Fondo:** Hu–Sawicki (numba), ΛCDM para $z>20$.
-- **Perturbaciones:** ecuación subhorizonte con $G_{\rm eff}(k,a)$, integrada desde $a_{\rm ini}=0.03$ para todos los modos a la vez.
+- **Fondo:** Hu–Sawicki (numba) en $z\le20$; para $z>20$, el límite $b\to0$ (H y $r$ de ΛCDM). Para $b\ge10^{-2}$ el fondo HS se integra desde $z=1/a_{\rm ini}-1=49$ (arrancando con valores ΛCDM), para que el transitorio inicial decaiga antes de $z=20$.
+- **Perturbaciones:** ecuación subhorizonte con $G_{\rm eff}(k,a)$ de HS desde $a_{\rm ini}=0.02$ (no recién desde $z=20$), integrada para todos los modos a la vez.
 - **Modos:** 100 en $[0.01, 1]\,h$/Mpc (`geomspace`). Todos salen del método elegido (red o CLASS) y se integran hasta $k=1\,h$/Mpc. **No** hay cola de Eisenstein–Hu: cortar $\sigma_8$ en $k=1$ en lugar de $5\,h$/Mpc lo baja ~0.1% (0.15% con $\Omega_m=0.45$), igual con los dos métodos.
-- **Red:** `NN_ic_kdense_v1`, entrenada con $k\in[0.002, 1.5]\,h$/Mpc y $a\in[0.028, 0.036]$. Error relativo en una grilla independiente: mediana ≲ $3\times10^{-4}$, máximo ≲ $2.5\times10^{-3}$ para $0.01\le k\le1\,h$/Mpc.
+- **Red:** `NN_ic_kdense_ai002_v3` (la del paper), entrenada con $k\in[5\times10^{-4}, 1.5]\,h$/Mpc y $a\in[0.018, 0.024]$. Error relativo en su control set (15% de las cosmologías, nunca vistas en el entrenamiento; $k_{\rm hor}<k\le1\,h$/Mpc, $0.019\le a<0.023$): media ~$2\times10^{-4}$, p99 ~$1.4\times10^{-3}$, máximo ~$4.2\times10^{-3}$.
 - **Observables:** $\sigma_8(z)$ se integra en $\ln k$ sobre los 100 modos, y $f(k_*,z)=a\,\delta'/\delta$.
 
 ### Lo único que cambia: `MCMC_MG_pedro.initial_conditions`
 
-- **`--ic nn`:** la red evaluada en $(a=0.03,\ k,\ h,\ \Omega_m)$ para los 100 modos.
+- **`--ic nn`:** la red evaluada en $(a=0.02,\ k,\ h,\ \Omega_m)$ para los 100 modos.
 - **`--ic class`** (`scripts/ic_class.py`), por cada evaluación de la likelihood:
   1. Corre CLASS con `k_output_values` = los mismos 100 $k$ (en 1/Mpc) y `write_delta_prime_file = 'no'`.
   2. Lee $\delta_{cdm}$, $\delta_b$ y sus derivadas conformes con `get_perturbations()`, en los pasos aceptados del integrador.
   3. Calcula $\delta_m = (\Omega_c\delta_c+\Omega_b\delta_b)/\Omega_m$ y $d/da = (d/d\tau)/(a^2H)$.
-  4. Interpola con Hermite cúbico (usa $\delta$ y $\delta'$) a $a=0.03$ exacto, entre los dos pasos que rodean ese valor. El error es ~$10^{-5}$.
+  4. Interpola con Hermite cúbico (usa $\delta$ y $\delta'$) a $a=0.02$ exacto, entre los dos pasos que rodean ese valor. El error es ~$10^{-5}$.
 
 ## Condiciones para que la comparación sea válida (no negociables)
 
@@ -68,7 +68,7 @@ algo no funciona, hay que diagnosticarlo y avisar antes de cambiar código.
 7. **No tocar la configuración ni el código** entre una corrida y otra: priors, semilla, walkers, punto inicial,
    criterio de convergencia, modos, interpolación de Hermite. Los archivos copiados del paper
    (`MCMC_full.py`, `MCMC_MG_pedro.py`, `MCMC_SNCC_pedro.py`, `like_*.py`, `distances.py`, `source/*`) **no se modifican**.
-   Solo difieren del paper en la red y los modos descritos arriba (100 modos de la red hasta $k=1\,h$/Mpc, sin cola EH).
+   Solo difieren del paper en la red, $a_{\rm ini}$ y los modos descritos arriba (red `NN_ic_kdense_ai002_v3` en $a_{\rm ini}=0.02$, 100 modos hasta $k=1\,h$/Mpc, sin cola EH).
    `timing.json` registra el commit del repo y si había cambios sin commitear (`repo_dirty`).
 8. **Retomar está permitido** (`--resume vN`), siempre en el mismo hardware. Las cadenas ya convergidas se saltean y
    cada tramo nuevo se agrega a `timing.json`. `summarize_comparison.py` suma los tramos.
@@ -96,7 +96,7 @@ python scripts/summarize_comparison.py --nn v1 --class v1
 El smoke test compara contra `tests/reference.json` (calculado en la máquina original):
 
 - las CI de CLASS (diferencia < $10^{-6}$);
-- la red contra CLASS para $0.01\le k\le1\,h$/Mpc (< $3\times10^{-3}$);
+- la red contra CLASS para $0.01\le k\le1\,h$/Mpc (< $5\times10^{-3}$);
 - el log-posterior en el punto inicial de cada cadena, con la red y con CLASS (diferencia < $10^{-6}$).
 
 Si alguno falla, **no lanzar la comparación**: indica otra versión de CLASS, de los datos o de las librerías.
@@ -105,21 +105,21 @@ Si alguno falla, **no lanzar la comparación**: indica otra versión de CLASS, d
 
 Intel Core Ultra 9 185H, 22 hilos, WSL2.
 
-Con la configuración actual (100 modos hasta $k=1\,h$/Mpc, sin cola EH):
+Con la configuración actual (red `NN_ic_kdense_ai002_v3` en $a_{\rm ini}=0.02$, 100 modos hasta $k=1\,h$/Mpc, sin cola EH):
 
 - **Una evaluación del log-posterior, 1 proceso:**
-  - red: ~4 ms para ΛCDM o $b$ grande; 35–80 ms para $b\sim10^{-5}$–$10^{-3}$, donde domina el fondo HS rígido;
-  - CLASS: 700–900 ms, casi independiente de $b$ (el doble que con 50 modos hasta $0.2\,h$/Mpc).
+  - red: ~3 ms para ΛCDM o $b$ grande; 25–50 ms para $b\sim10^{-5}$–$10^{-3}$, donde domina el fondo HS rígido;
+  - CLASS: 450–530 ms, casi independiente de $b$ (con $a_{\rm ini}=0.03$ eran 700–900 ms: CLASS integra hasta un $a$ menor).
 - **Prueba `--quick`** (16 walkers, 16 procesos):
-  - red: 0.03–0.19 s/paso;
-  - CLASS: 2.5–3.0 s/paso.
-- **Estimación con CLASS:** ~2.8 s/paso con 40 walkers y 20 procesos. Para ~27000 pasos en total son **~20 h**. El número de pasos hasta converger no tiene por qué coincidir con la v12.
+  - red: 0.025–0.10 s/paso;
+  - CLASS: 1.9–2.1 s/paso.
+- **Estimación con CLASS:** ~2 s/paso con 40 walkers y 20 procesos. Para ~27000 pasos en total son **~15 h**. El número de pasos hasta converger no tiene por qué coincidir con la v12.
 
 Con la configuración anterior (50 modos de la red hasta $0.2\,h$/Mpc y cola EH hasta 5), la v12 con la red y 20 procesos
 dio 7400, 7200, 4400 y 8000 pasos (ΛCDM, $k_*=0.06, 0.12, 0.2$), con 3.9, 26.4, 13.9 y 21.4 min de muestreo (~1.1 h).
 
 La relación CLASS/red **no es un número fijo**. Depende de la región de $b$ que exploran las cadenas: con la red, el costo
-lo domina el fondo HS cuando $b$ es chico; con CLASS, lo domina CLASS. En la prueba corta dio ~80× para ΛCDM y ~14–17× para HS.
+lo domina el fondo HS cuando $b$ es chico; con CLASS, lo domina CLASS. En la prueba corta dio ~78× para ΛCDM y ~20× para HS.
 
 ## Salidas
 
@@ -134,7 +134,7 @@ Para devolver los resultados alcanza con `summary_*.md/.json`, más `timing.json
 
 ## Cosas conocidas (no son errores)
 
-- **Red vs CLASS:** las CI difieren en ≲ $10^{-3}$ (hasta $2.5\times10^{-3}$ en el peor caso de la grilla de validación).
+- **Red vs CLASS:** las CI difieren en ≲ $10^{-3}$ (hasta $4.2\times10^{-3}$ en el peor caso del control set de la red).
   Las posteriores de red y CLASS deberían coincidir dentro de la dispersión de las cadenas.
 - **Cadenas distintas:** como los log-posteriores de los dos métodos difieren en ~$10^{-3}$, las cadenas se separan
   después de los primeros pasos aunque arranquen de los mismos walkers. Es esperable.

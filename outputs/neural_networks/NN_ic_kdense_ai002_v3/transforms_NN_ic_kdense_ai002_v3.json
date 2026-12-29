@@ -1,0 +1,31 @@
+{
+  "k_input": "ln",
+  "targets": "raw",
+  "inputs": [
+    "a",
+    "k h [h/Mpc]",
+    "h",
+    "Omega_m"
+  ],
+  "outputs": [
+    "delta_m",
+    "d delta_m / da"
+  ],
+  "k_range_train_h/Mpc": [
+    0.0005,
+    1.5
+  ],
+  "horizon_cut": false,
+  "grid_train": "grid_ic_kdense_union_v3",
+  "grid_test": "grid_ic_kdense_union_v3 [test 0.15, split por cosmology]",
+  "split": {
+    "test_fraction": 0.15,
+    "val_fraction": 0.15,
+    "split_by": "cosmology"
+  },
+  "a_range_train": [
+    0.0180000004197682,
+    0.0239999999651891
+  ],
+  "note": "Union de las grillas v3 (training + validation). Split estandar por cosmologias: 15% test, y del resto 15% val / 85% train. Misma configuracion que NN_ic_kdense_ai002_v1."
+}

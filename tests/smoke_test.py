@@ -5,8 +5,8 @@ smoke_test.py: verificaciones rápidas (~1 min) antes de lanzar la comparación.
 
   1. classy es Modified_CLASS con el parámetro write_delta_prime_file y los límites ampliados (100 k_output_values),
      y con 'no' no se crea delta_prime_cdm.txt.
-  2. Condiciones iniciales de CLASS (Hermite a a = 0.03) iguales a las de referencia (calculadas en la máquina original).
-  3. Red vs CLASS en a = 0.03: acuerdo ~1e-3 o mejor para 0.01 <= k <= 1 h/Mpc.
+  2. Condiciones iniciales de CLASS (Hermite a a = 0.02) iguales a las de referencia (calculadas en la máquina original).
+  3. Red vs CLASS en a = 0.02: acuerdo ~4e-3 o mejor para 0.01 <= k <= 1 h/Mpc.
   4. log-posterior completo (red y CLASS) en el punto inicial de cada cadena igual al de referencia: verifica datos,
      likelihoods, fondo HS, solver y priors.
   5. Tiempo de una evaluación del log-posterior (1 proceso) con cada método.
@@ -83,7 +83,7 @@ def main():
         check(dr < 80, f'CLASS no pierde memoria entre evaluaciones (con la pérdida serían ~340 MB): {dr:.0f} MB en 20 evaluaciones')
         os.chdir(cwd)
 
-    print('2-3) condiciones iniciales en a = 0.03')
+    print('2-3) condiciones iniciales en a = 0.02')
     dc, dpc = ic_class.class_ic_nodes(*COSMO, kh=K_TEST)
     dn, dpn = M.get_nn()(M.A_INI, K_TEST, COSMO[1], COSMO[0])
     lp = {f'{n}|{ic}': logpost(n, ic) for n in RUNS for ic in ('nn', 'class')}
@@ -96,7 +96,7 @@ def main():
     r2 = np.max(np.abs(dpc / np.array(ref['class_ddelta_da']) - 1))
     check(max(r1, r2) < 1e-6, f'CLASS igual a la referencia (máx. diferencia relativa {max(r1, r2):.1e})')
     e = np.max(np.abs(np.r_[dn / dc, dpn / dpc] - 1))
-    check(e < 3e-3, f'red vs CLASS para 0.01 <= k <= 1 h/Mpc: máx. {e:.1e} (máximo en la grilla de validación: 2.5e-3)')
+    check(e < 5e-3, f'red vs CLASS para 0.01 <= k <= 1 h/Mpc: máx. {e:.1e} (máximo en el control set de la red: 4.2e-3)')
 
     print('4) log-posterior en el punto inicial de cada cadena')
     for key, v in lp.items():

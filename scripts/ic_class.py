@@ -4,9 +4,9 @@
 ic_class.py
 ===========
 
-Condiciones iniciales (delta_m, d delta_m / da) en a_ini = 0.03 obtenidas con CLASS, para reemplazar a la red neuronal
+Condiciones iniciales (delta_m, d delta_m / da) en a_ini = 0.02 obtenidas con CLASS, para reemplazar a la red neuronal
 en MCMC_MG_pedro.initial_conditions. Devuelve exactamente lo mismo que la versión con la red: los mismos 100 modos
-KH_NN = KH_ALL (geomspace(0.01, 1, 100) h/Mpc) en el mismo a_ini = 0.03. No hay cola de Eisenstein-Hu: con los dos
+KH_NN = KH_ALL (geomspace(0.01, 1, 100) h/Mpc) en el mismo a_ini = 0.02. No hay cola de Eisenstein-Hu: con los dos
 métodos, todos los modos que se integran (hasta k = 1 h/Mpc) tienen sus condiciones iniciales del método elegido.
 
 Cómo salen los 100 valores:
@@ -17,7 +17,7 @@ Cómo salen los 100 valores:
      derivadas respecto del tiempo conforme (delta_prime_cdm, delta_prime_b; agregadas en Modified_CLASS).
   3. delta_m = (Omega_cdm delta_cdm + Omega_b delta_b) / Omega_m (igual que en la grilla de entrenamiento de la red),
      d/da = (d/dtau) / (a^2 H), con H(z) de CLASS en 1/Mpc.
-  4. Interpolación de Hermite cúbica a a_ini = 0.03 entre los dos pasos aceptados que lo rodean (usa delta y
+  4. Interpolación de Hermite cúbica a a_ini = 0.02 entre los dos pasos aceptados que lo rodean (usa delta y
      d delta/da en ambos extremos). Error relativo frente a una integración de CLASS más fina: ~1e-5.
 
 Los parámetros de CLASS son los de main_functions.common_settings (con los que se generó la grilla de entrenamiento de
